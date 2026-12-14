@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: delivery_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-delivery_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+      POSTGRES_DB: ${POSTGRES_DB:-delivery_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-delivery_user} -d ${POSTGRES_DB:-delivery_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pricing-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.pricing
+    container_name: delivery_pricing_microservice
+    ports:
+      - "8000:8000"
+    restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: delivery_web_app
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-delivery_user}:${POSTGRES_PASSWORD:-local-development-only}@db:5432/${POSTGRES_DB:-delivery_db}
+      PRICING_API_URL: http://pricing-service:8000/api/v1/calculate-price
+      SECRET_KEY: ${SECRET_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      pricing-service:
+        condition: service_healthy
+    restart: always
+
+volumes:
+  postgres_data:

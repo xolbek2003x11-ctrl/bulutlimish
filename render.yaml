@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: express-delivery
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: express-delivery-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+
+databases:
+  - name: express-delivery-db
+    databaseName: delivery_db
+    user: delivery_user
+    plan: free
